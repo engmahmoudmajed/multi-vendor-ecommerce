@@ -555,3 +555,189 @@ Then use `data: CategoryWithSubs[]` in `SearchFilters` and `Categories`, and `ca
 - Remove the non-existent `border-bottom-3` class.
 - Replace `href="/"` in the subcategory links with the real route.
 - The spelling `postion` / `Hoverd` is used consistently, so nothing breaks. Fixing it later is a simple find-and-replace.
+
+
+----
+
+# some arabic explain 
+
+## الجزء الأول: `useRef`
+
+الـ `useRef` بيديك **صندوق** React بيحافظ عليه بين كل render والتاني. الصندوق ليه خانة واحدة اسمها `.current`، وتقدر تحط فيها أي حاجة.
+
+```tsx
+const myRef = useRef(initialValue)
+// myRef = { current: initialValue }
+```
+
+ليه استخدامين شائعين.
+
+### الاستخدام الأول: تجيب عنصر DOM حقيقي (حالتك)
+
+```tsx
+const dropdownRef = useRef<HTMLDivElement>(null)
+
+<div ref={dropdownRef}>...</div>
+```
+
+1. `useRef(null)` بيعمل الصندوق، و `dropdownRef.current` بتبقى `null`.
+2. بتربطه بالعنصر بـ `ref={dropdownRef}`.
+3. بعد ما React يرسم الـ `<div>` على الشاشة، بيحط العنصر الحقيقي جوه `dropdownRef.current`.
+4. دلوقتي تقدر تنادي دوال المتصفح عليه، زي `dropdownRef.current.getBoundingClientRect()`.
+
+الـ `<HTMLDivElement>` بس بيقول لـ TypeScript نوع العنصر اللي هيبقى في الصندوق.
+
+### الاستخدام التاني: تخزن قيمة من غير ما يحصل re-render
+
+```tsx
+const clickCount = useRef(0)
+
+const onClick = () => {
+  clickCount.current += 1 // القيمة بتتغير، بس الشاشة مش بتتحدث
+}
+```
+
+### الفرق بين `useRef` و `useState`
+
+| | `useState` | `useRef` |
+|---|---|---|
+| تغييره بيعمل re-render للـ component | أيوه | **لأ** |
+| بيفضل موجود بين الـ renders | أيوه | أيوه |
+| بيستخدم في | بيانات بتظهر على الشاشة | عناصر DOM، وقيم بتقراها بس |
+
+في كودك، `isOpen` هو state لأن الشاشة لازم تتغير لما قيمته تتغير. أما `dropdownRef` فهو ref لأنك محتاج **تقيس** العنصر بس، مش تعيد رسمه.
+
+### فخ التوقيت
+
+في **أول render**، الـ `ref.current` بتبقى لسه `null` لأن العنصر لسه ما اترسمش. بتتملي بس بعد ما React يرسم العنصر. عشان كده الـ hook بيبدأ بـ `if (!ref.current) return {top: 0, left: 0}`.
+
+---
+
+## الجزء التاني: `use-dropdown-postion.ts`
+
+### المشكلة اللي بيحلها إيه؟
+
+قايمة الـ subcategories ليها `position: fixed`، يعني محتاجة أرقام `top` و `left` بالبكسل بالظبط. الـ hook ده بيحسبهم من مكان الزرار على الشاشة. وكمان بيتأكد إن القايمة ماتطلعش بره حافة النافذة.
+
+### يعني إيه custom hook؟
+
+الـ custom hook هو مجرد function اسمها بيبدأ بـ `use`. بيسمحلك تطلّع منطق معين بره الـ component عشان الـ component يفضل نضيف. الـ hook ده مش بينادي أي React hook جواه، فكان ممكن يبقى function عادية. تسميته بـ `use...` مفيدة لو حبيت تضيف `useEffect` أو `useState` بعدين.
+
+### الكود خطوة بخطوة
+
+```ts
+const useDropdownPostion = (ref: RefObject<HTMLDivElement | null> | RefObject<HTMLDivElement>) => {
+```
+بيستقبل الـ ref من `CategoryDropdown`. الـ hook مش بيعمل الـ ref، هو بس بيقرا العنصر اللي جواه.
+
+```ts
+  const getDropdownPostion = () => {
+    if (!ref.current) return { top: 0, left: 0 };
+```
+بيرجّع **function** مش قيمة، عشان الـ component ينادي عليها **وقت ما يحتاج أرقام جديدة**. ولو العنصر لسه مش على الشاشة، بيرجّع أصفار.
+
+```ts
+    const rect = ref.current.getBoundingClientRect();
+```
+ده بيسأل المتصفح: "العنصر ده فين دلوقتي؟". بيرجّع object زي ده:
+
+```
+rect = { top: 80, bottom: 124, left: 300, right: 420, width: 120, height: 44 }
+```
+كل الأرقام مقاسة من الركن الأيسر العلوي للنافذة **المرئية**.
+
+```ts
+    const dropdownWidth = 240;
+```
+عرض القايمة `w-60`، وده 15rem، يعني 240px. لازم يطابق الـ CSS.
+
+```ts
+    let left = rect.left + window.scrollX;
+    const top = rect.bottom + window.scrollY;
+```
+الوضع الافتراضي إن القايمة تتحط **تحت الزرار مباشرة**، وحافتها الشمال على حافة الزرار الشمال. (هنا بالظبط مشكلة الـ scroll، شوف الحل تحت.)
+
+### التلات فحوصات الأمان
+
+تخيّل إن عرض النافذة 1000px.
+
+**الفحص الأول: القايمة هتخرج من الحافة اليمين؟**
+```ts
+if (left + dropdownWidth > window.innerWidth) {
+  left = rect.right + window.scrollX - dropdownWidth
+}
+```
+مثال: الزرار ممتد من 900 لـ 1000. القايمة هتمتد من 900 لـ 1140، وده بره النافذة. فبينقل حافة القايمة **اليمين** لحافة الزرار اليمين: `1000 - 240 = 760`. القايمة دلوقتي بتفتح ناحية الشمال وبتتحشر جوه الشاشة.
+
+**الفحص التاني: النقل ده خلاها تخرج من الحافة الشمال؟**
+```ts
+if (left < 0) {
+  left = window.innerWidth - dropdownWidth - 16
+}
+```
+على الشاشات الصغيرة، ممكن النقل اللي فوق يدّي رقم سالب. ساعتها بيثبّت القايمة جنب الحافة اليمين للنافذة بهامش 16px.
+
+**الفحص التالت: الحل الأخير**
+```ts
+if (left < 0) {
+  left = 16;
+}
+```
+لو النافذة أضيق من القايمة نفسها، على الأقل خلّيها بعيدة 16px عن الحافة الشمال.
+
+```ts
+return { top, left }
+```
+الأرقام بترجع للـ component، اللي بيمررها لـ `SubcategoryMenu` باسم `postion`.
+
+---
+
+## إزاي الجزئين بيشتغلوا مع بعض
+
+```
+1. أول render:   dropdownRef.current = null     ← getDropdownPostion() بترجّع {0, 0}
+2. React يرسم الـ div، وبعدين يملي dropdownRef.current بيه
+3. بتعمل hover:  setIsOpen(true)                 ← الـ component بيعمل re-render
+4. الـ re-render: dropdownRef.current بقى موجود   ← getDropdownPostion() بتقيس الزرار الحقيقي
+5. SubcategoryMenu بياخد isOpen=true والمكان الحقيقي ← بتظهر تحت الزرار
+```
+
+الخطوة 3 هي اللي بتخلي الدنيا تشتغل. الـ hover بيغيّر الـ state، فبيحصل re-render، ووقتها الـ ref بقى متملي.
+
+---
+
+## حل مشكلة الـ scroll
+
+لأن القايمة `position: fixed`، مكانها بيتحسب بالنسبة للنافذة، والـ `getBoundingClientRect()` كمان بالنسبة للنافذة. هما متفقين أصلاً، فـ **ماينفعش** تضيف قيمة الـ scroll:
+
+```ts
+const useDropdownPostion = (
+  ref: RefObject<HTMLDivElement | null>,
+) => {
+  const getDropdownPostion = () => {
+    if (!ref.current) return { top: 0, left: 0 };
+
+    const rect = ref.current.getBoundingClientRect();
+    const dropdownWidth = 240;
+
+    let left = rect.left;
+    const top = rect.bottom;
+
+    if (left + dropdownWidth > window.innerWidth) {
+      left = rect.right - dropdownWidth;
+    }
+    if (left < 0) {
+      left = window.innerWidth - dropdownWidth - 16;
+    }
+    if (left < 0) {
+      left = 16;
+    }
+
+    return { top, left };
+  };
+
+  return { getDropdownPostion };
+};
+```
+
+شلت كمان الـ `Props` interface اللي مش مستخدم، وبسّطت نوع الـ ref. `RefObject<HTMLDivElement | null>` كفاية مع types الـ React 19 اللي Next.js 16 بيستخدمها.
