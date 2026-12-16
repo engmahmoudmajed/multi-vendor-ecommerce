@@ -6,15 +6,14 @@ import { useRef, useState } from "react";
 import useDropdownPostion from "./use-dropdown-postion";
 import SubcategoryMenu from "./subcategory-menu";
 
-
+import { CustomCategory } from "../type";
+import Link from "next/link";
 
 interface Props {
-  category: Category;
+  category: CustomCategory;
   isActive?: boolean;
   isNavigationHoverd?: boolean;
 }
-
-
 
 const CategoryDropdown = ({
   category,
@@ -24,22 +23,30 @@ const CategoryDropdown = ({
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const { getDropdownPostion } = useDropdownPostion(dropdownRef);
+  const [position, setPosition] = useState({ top: 0, left: 0 });
 
   const onMouseEnter = () => {
-    if (category.subcategories) {
-      setIsOpen(true);
-    }
+    if (category.subcategories.length === 0) return;
+    setPosition(getDropdownPostion());
+    setIsOpen(true);
   };
   const onMouseLeave = () => {
     setIsOpen(false);
   };
-  const dropdownPostion = getDropdownPostion();
+  // const toggleDropdown = () =>{
+  //   if(category.subcategories?.d.length){
+  //     setIsOpen(!isOpen)
+  //   }
+  // }
+
+
   return (
     <div
       className=" relative"
       ref={dropdownRef}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
+      // onClick={toggleDropdown}
     >
       <div className=" relative">
         <Button
@@ -47,9 +54,16 @@ const CategoryDropdown = ({
           className={cn(
             "h-11 px-4 bg-transparent border-transparent  rounded-full hover:bg-white hover:border-primary text-black",
             isActive && !isNavigationHoverd && "bg-white border-primary",
+            isOpen &&
+              "bg-white border-primary shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] -translate-x-[4px] -translate-y-[4px]",
           )}
         >
+          <Link
+          // prefetch 
+          href={`/${category.slug === "all" ? "": category.slug}`}
+          >
           {category.name}
+          </Link>
         </Button>
         {category.subcategories && category.subcategories.length > 0 && (
           <div
@@ -60,12 +74,7 @@ const CategoryDropdown = ({
           />
         )}
       </div>
-      <SubcategoryMenu
-      category={category}
-      isOpen={isOpen}
-      postion={dropdownPostion}
-
-      />
+      <SubcategoryMenu category={category} isOpen={isOpen} postion={position} />
     </div>
   );
 };
