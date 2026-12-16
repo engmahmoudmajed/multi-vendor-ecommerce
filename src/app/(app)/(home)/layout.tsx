@@ -5,6 +5,8 @@ import SearchFilters from "./search-filters"
 import configPromise from '@payload-config'
 import { getPayload } from 'payload'
 import type { Category } from '@/payload-types'
+import { CustomCategory } from "./type"
+
 
 
 
@@ -25,9 +27,10 @@ const  layout = async ({children}:Props) => {
       parent:{
         exists:false
       }
-    }
+    },
+    sort:"name"
   })
-  const formattedData = data.docs.map((doc) => ({
+  const formattedData:CustomCategory[] = data.docs.map((doc) => ({
       ...doc,
       subcategories: (doc.subcategories?.docs ?? []).filter(
         (sub): sub is Category => typeof sub === 'object',

@@ -1,37 +1,24 @@
 import { RefObject } from "react";
 
-interface Props {
-  
-}
- 
-const useDropdownPostion = (ref:RefObject<HTMLDivElement | null> | RefObject<HTMLDivElement>) => {
- const getDropdownPostion = () =>{
-  if (!ref.current) return {top:0 , left:0};
+const useDropdownPostion = (ref: RefObject<HTMLDivElement | null>) => {
+  const getDropdownPostion = () => {
+    if (!ref.current) return { top: 0, left: 0 };
 
-  const rect = ref.current.getBoundingClientRect();
-  const dropdownWidth = 240; //width of dropdown (w-60 = 15rem = 240px)
+    const rect = ref.current.getBoundingClientRect();
+    const dropdownWidth = 240; // w-60
 
-  // calclaute the initial postion 
-  let left = rect.left + window.scrollX;
-  const top = rect.bottom + window.scrollY
+    let left = rect.left;
+    // off the right edge: align to the button's right side
+    if (left + dropdownWidth > window.innerWidth) {
+      left = rect.right - dropdownWidth;
+    }
+    // off the left edge
+    if (left < 16) left = 16;
 
-  // check if dropdown would go off the right edge of viewport
-  if (left + dropdownWidth > window.innerWidth){
-    //Allign to right edge of button instead
-    left = rect.right + window.scrollX - dropdownWidth
-  }
-  // if still off-screen, align to the righ edge of viewport with some padding 
-  if (left < 0 ){
-    left = window.innerWidth - dropdownWidth - 16
-  }
-  // ensure dropdown doesnt go off  left edge 
-  if (left < 0){
-    left = 16;
-  }
-  return {top , left}
- }
+    return { top: rect.bottom, left };
+  };
 
- return {getDropdownPostion}
-}
- 
+  return { getDropdownPostion };
+};
+
 export default useDropdownPostion;

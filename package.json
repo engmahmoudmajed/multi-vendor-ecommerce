@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "generate:types": "bun --env-file=.env scripts/generate-types.ts",
-    "db:fresh":"bun run payload migrate:fresh"
+    "db:fresh":"bun run payload migrate:fresh",
+    "db:seed": "bun run src/seed.ts"
 
   },
   "dependencies": {
